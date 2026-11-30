@@ -2,6 +2,7 @@ import os
 import json
 import base64
 import re
+import time
 import requests
 import io
 import openpyxl
@@ -15,6 +16,43 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from typing import Dict, Any, List, Literal, Tuple
+
+class GeminiAPIError(Exception):
+    """封裝 Gemini API 與辨識流程的結構化錯誤資訊"""
+
+    def __init__(
+        self,
+        status_code: int,
+        code: str,
+        title: str,
+        reason: str,
+        suggestions: List[str],
+        raw_detail: str = "",
+    ):
+        super().__init__(title)
+        self.status_code = status_code
+        self.code = code
+        self.title = title
+        self.reason = reason
+        self.suggestions = suggestions
+        self.raw_detail = raw_detail
+
+    def to_response(self) -> JSONResponse:
+        return JSONResponse(
+            status_code=self.status_code,
+            content={
+                "detail": self.title,
+                "error": {
+                    "status_code": self.status_code,
+                    "code": self.code,
+                    "title": self.title,
+                    "reason": self.reason,
+                    "suggestions": self.suggestions,
+                    "raw_detail": self.raw_detail,
+                },
+            },
+        )
+
 
 # ==========================================
 # 模組 1：影像辨識模組（支援多圖/跨頁）
@@ -50,13 +88,28 @@ class ReportOCRRecognizer:
 
     def __init__(self, api_key: str, model: str, thinking_level: str = "medium"):
         if not api_key:
-            raise ValueError("未設定 GEMINI_API_KEY 環境變數。")
+            raise GeminiAPIError(
+                status_code=500,
+                code="MISSING_API_KEY",
+                title="尚未設定 GEMINI_API_KEY",
+                reason="伺服器環境變數或 .env 檔案中未設定 GEMINI_API_KEY，因此無法呼叫 Gemini API。",
+                suggestions=[
+                    "請在專案根目錄的 .env 檔案或部署環境變數中設定 GEMINI_API_KEY。",
+                    "設定完成後重新啟動伺服器再試。",
+                ],
+            )
         if thinking_level not in self.THINKING_LEVELS:
-            raise ValueError("thinking level 必須是 low、medium 或 high。")
+            raise GeminiAPIError(
+                status_code=400,
+                code="INVALID_THINKING_LEVEL",
+                title="Thinking level 參數不正確",
+                reason="指定的 thinking level 不在允許範圍內（僅支援 low、medium、high）。",
+                suggestions=["請重新選擇下拉選單中的 Thinking level 後再試。"],
+            )
         self.api_key = api_key
         self.model = model
         self.thinking_level = thinking_level
-        self.api_url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent?key={self.api_key}"
+        self.api_url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
 
     def _get_mime_type(self, filename: str) -> str:
         fname = filename.lower()
@@ -85,26 +138,223 @@ class ReportOCRRecognizer:
                 }
             ],
             "generationConfig": {
-                "thinkingConfig": {"thinkingLevel": self.thinking_level}
+                "responseMimeType": "application/json",
+                "thinkingConfig": {"thinkingLevel": self.thinking_level},
             },
         }
 
+    def _extract_api_error_message(self, resp: requests.Response) -> str:
+        try:
+            body = resp.json()
+            err = body.get("error", {})
+            if isinstance(err, dict):
+                status_text = err.get("status", "")
+                msg = err.get("message", "")
+                if status_text and msg:
+                    return f"{status_text}: {msg}"
+                if msg:
+                    return msg
+        except ValueError:
+            pass
+        return resp.reason or f"HTTP {resp.status_code}"
+
+    def _build_http_error(self, resp: requests.Response) -> "GeminiAPIError":
+        status_code = resp.status_code
+        raw_detail = self._extract_api_error_message(resp)
+
+        if status_code == 503:
+            return GeminiAPIError(
+                status_code=503,
+                code="SERVICE_UNAVAILABLE",
+                title="模型伺服器暫時過載（503）",
+                reason=(
+                    f"目前選用的 {self.model} 在 Google 伺服器端流量過高或暫時過載。"
+                    "Free Tier 請求在尖峰時段較容易被延遲或直接拒絕。"
+                ),
+                suggestions=[
+                    "稍候 10～30 秒後再重新送出一次。",
+                    "切換為較輕量、負載較低的 Gemini 3.5 Flash-Lite 或 Gemini 3.6 Flash。",
+                    "將 Thinking level 調低為「低」，縮短模型運算時間以降低逾時與 503 機率。",
+                ],
+                raw_detail=raw_detail,
+            )
+
+        if status_code == 429:
+            return GeminiAPIError(
+                status_code=429,
+                code="RESOURCE_EXHAUSTED",
+                title="已達免費額度或速率限制（429）",
+                reason=(
+                    "短時間內送出過多請求（RPM）、每分鐘輸入／思考 Token 過高（TPM，例如一次上傳多張高解析度圖片），"
+                    "或已達到本日 Free Tier 請求上限（RPD，每日於太平洋時間午夜重置）。"
+                ),
+                suggestions=[
+                    "等待約 1 分鐘後再試，或減少單次上傳的頁數。",
+                    "切換成其他模型（不同模型的免費額度是分開計算的，可優先改用 Gemini 3.5 Flash-Lite）。",
+                    "將 Thinking level 調低為「低」，大幅減少思考過程消耗的 Token。",
+                    "可至 Google AI Studio 的 Rate Limits 儀表板查看目前剩餘額度。",
+                ],
+                raw_detail=raw_detail,
+            )
+
+        if status_code == 400:
+            return GeminiAPIError(
+                status_code=400,
+                code="INVALID_ARGUMENT",
+                title="請求參數或檔案格式錯誤（400）",
+                reason="上傳的圖片／PDF 可能損毀、受密碼保護、檔案過大，或所選模型不支援目前的 API 參數設定。",
+                suggestions=[
+                    "確認檔案為可正常開啟的 JPG、PNG 或未加密 PDF。",
+                    "若一次上傳多張高解析度圖片，請減少頁數或縮小圖片尺寸後再試。",
+                    "確認所選模型與 Thinking level 組合是否正常。",
+                ],
+                raw_detail=raw_detail,
+            )
+
+        if status_code in (401, 403):
+            return GeminiAPIError(
+                status_code=status_code,
+                code="AUTH_ERROR",
+                title=f"API Key 驗證失敗或權限不足（{status_code}）",
+                reason="GEMINI_API_KEY 可能填寫錯誤、已遭撤銷／過期，或目前專案／地區沒有權限存取此模型。",
+                suggestions=[
+                    "檢查 .env 或伺服器環境變數中的 GEMINI_API_KEY 是否正確無誤。",
+                    "前往 Google AI Studio 確認該 API Key 仍為啟用狀態且未受地區限制。",
+                ],
+                raw_detail=raw_detail,
+            )
+
+        if status_code == 404:
+            return GeminiAPIError(
+                status_code=404,
+                code="MODEL_NOT_FOUND",
+                title="找不到指定的模型（404）",
+                reason=f"模型 {self.model} 可能已停用、下架，或目前 API 版本尚未開放存取。",
+                suggestions=[
+                    "請從下拉選單切換其他模型後再試。",
+                    "確認 Google AI Studio 官方文件最新的可用模型 ID。",
+                ],
+                raw_detail=raw_detail,
+            )
+
+        if status_code in (500, 502, 504):
+            return GeminiAPIError(
+                status_code=status_code,
+                code="UPSTREAM_SERVER_ERROR",
+                title=f"Gemini 伺服器暫時異常或處理逾時（{status_code}）",
+                reason="Google 伺服器端發生暫時性內部錯誤，或因為多頁圖片加上高 Thinking level 導致處理時間過長而逾時。",
+                suggestions=[
+                    "將 Thinking level 調低為「低」，加快辨識速度。",
+                    "將多頁報表拆成較少頁數分批辨識，或改用 Gemini 3.5 Flash-Lite。",
+                    "稍候幾秒後再重試。",
+                ],
+                raw_detail=raw_detail,
+            )
+
+        return GeminiAPIError(
+            status_code=status_code,
+            code="API_ERROR",
+            title=f"Gemini API 回傳錯誤（{status_code}）",
+            reason="呼叫 Gemini API 時發生未預期的錯誤回應。",
+            suggestions=[
+                "請先稍候再試，或切換其他模型與較低的 Thinking level。",
+                "若持續發生，請展開下方技術細節作為排查依據。",
+            ],
+            raw_detail=raw_detail,
+        )
+
+    REQUEST_TIMEOUT_SECONDS = 75
+    RETRY_BACKOFF_SECONDS = (2, 4)
+
     def analyze(self, files: List[Tuple[bytes, str]]) -> str:
         payload = self._build_payload(files)
+        headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": self.api_key,
+        }
 
-        resp = requests.post(
-            self.api_url,
-            headers={"Content-Type": "application/json"},
-            json=payload,
-            timeout=180,
-        )
-        resp.raise_for_status()
+        resp = None
+        max_attempts = len(self.RETRY_BACKOFF_SECONDS) + 1
+        for attempt in range(max_attempts):
+            try:
+                resp = requests.post(
+                    self.api_url,
+                    headers=headers,
+                    json=payload,
+                    timeout=self.REQUEST_TIMEOUT_SECONDS,
+                )
+            except requests.exceptions.Timeout:
+                raise GeminiAPIError(
+                    status_code=504,
+                    code="TIMEOUT",
+                    title="辨識等待逾時（Timeout）",
+                    reason=(
+                        f"等待 Gemini API 回應超過 {self.REQUEST_TIMEOUT_SECONDS} 秒。"
+                        "通常是圖片頁數過多、解析度過高，或 Thinking level 設得太高導致運算過久。"
+                    ),
+                    suggestions=[
+                        "將 Thinking level 調低為「低」，可大幅縮短回應時間。",
+                        "改用速度最快的 Gemini 3.5 Flash-Lite，或將多頁報表分批上傳。",
+                    ],
+                    raw_detail=f"Request timed out after {self.REQUEST_TIMEOUT_SECONDS} seconds.",
+                )
+            except requests.exceptions.RequestException as e:
+                raise GeminiAPIError(
+                    status_code=502,
+                    code="CONNECTION_ERROR",
+                    title="無法連線至 Gemini API",
+                    reason="伺服器與 Google Gemini API 之間的網路連線中斷或無法建立連線。",
+                    suggestions=[
+                        "確認執行伺服器的網路連線是否正常。",
+                        "稍候幾秒後重新嘗試。",
+                    ],
+                    raw_detail=type(e).__name__,
+                )
 
-        candidates = resp.json().get("candidates", [{}])
+            if resp.status_code == 503 and attempt < len(self.RETRY_BACKOFF_SECONDS):
+                time.sleep(self.RETRY_BACKOFF_SECONDS[attempt])
+                continue
+            break
+
+        if not resp.ok:
+            raise self._build_http_error(resp)
+
+        data = resp.json()
+        candidates = data.get("candidates") or []
         if not candidates:
-            raise ValueError("Gemini 未返回任何內容。")
-            
-        raw_text = candidates[0].get("content", {}).get("parts", [{}])[0].get("text", "").strip()
+            block_reason = data.get("promptFeedback", {}).get("blockReason", "")
+            raise GeminiAPIError(
+                status_code=502,
+                code="EMPTY_RESPONSE",
+                title="Gemini 未回傳任何辨識內容",
+                reason="模型成功回應但未產生任何文字結果，可能是圖片內容無法判讀或觸發安全過濾。",
+                suggestions=[
+                    "確認上傳的圖片清晰且為正常的報表內容。",
+                    "嘗試切換其他模型後重新辨識。",
+                ],
+                raw_detail=f"blockReason={block_reason}" if block_reason else "No candidates returned.",
+            )
+
+        parts = candidates[0].get("content", {}).get("parts") or []
+        text_parts = [
+            part.get("text", "")
+            for part in parts
+            if isinstance(part, dict) and not part.get("thought") and part.get("text")
+        ]
+        raw_text = "".join(text_parts).strip()
+        if not raw_text:
+            finish_reason = candidates[0].get("finishReason", "")
+            raise GeminiAPIError(
+                status_code=502,
+                code="EMPTY_TEXT",
+                title="Gemini 回傳內容為空",
+                reason="模型未輸出可解析的文字內容，可能是輸出被截斷或思考過程耗盡上限。",
+                suggestions=[
+                    "將 Thinking level 調低為「低」或「中」後重試。",
+                    "若頁數較多，請拆成較少頁數分批辨識。",
+                ],
+                raw_detail=f"finishReason={finish_reason}" if finish_reason else "Empty text in response parts.",
+            )
         return raw_text
 
 # ==========================================
@@ -445,10 +695,25 @@ async def analyze_ocr(
 ):
     """支援單張或多張報表圖片同時辨識"""
     if not GEMINI_API_KEY:
-        raise HTTPException(status_code=500, detail="未設定 GEMINI_API_KEY 環境變數。")
+        return GeminiAPIError(
+            status_code=500,
+            code="MISSING_API_KEY",
+            title="尚未設定 GEMINI_API_KEY",
+            reason="伺服器環境變數或 .env 檔案中未設定 GEMINI_API_KEY，因此無法呼叫 Gemini API。",
+            suggestions=[
+                "請在專案根目錄的 .env 檔案或部署環境變數中設定 GEMINI_API_KEY。",
+                "設定完成後重新啟動伺服器再試。",
+            ],
+        ).to_response()
 
     if not files:
-        raise HTTPException(status_code=400, detail="請至少上傳一張報表圖片。")
+        return GeminiAPIError(
+            status_code=400,
+            code="NO_FILES",
+            title="尚未上傳報表檔案",
+            reason="請求中未包含任何圖片或 PDF 檔案。",
+            suggestions=["請至少選擇、拖曳或貼上一張報表圖片後再開始辨識。"],
+        ).to_response()
 
     file_tuples = []
     for file in files:
@@ -468,10 +733,46 @@ async def analyze_ocr(
 
         return JSONResponse(content=normalized_data)
 
-    except json.JSONDecodeError:
-        raise HTTPException(status_code=500, detail="JSON 解析失敗。")
+    except GeminiAPIError as e:
+        return e.to_response()
+    except json.JSONDecodeError as e:
+        return GeminiAPIError(
+            status_code=502,
+            code="JSON_PARSE_ERROR",
+            title="辨識結果 JSON 解析失敗",
+            reason="Gemini 回傳的文字內容不是合法的 JSON 格式（可能夾雜說明文字或輸出中途被截斷）。",
+            suggestions=[
+                "確認報表圖片清晰且包含完整表格，再重新辨識一次。",
+                "若頁數較多，請拆成較少頁數分批上傳，避免輸出長度被截斷。",
+                "可切換為 Gemini 3.8 Flash 或 Gemini 4 Hydrogen 提高結構化輸出穩定度。",
+            ],
+            raw_detail=str(e),
+        ).to_response()
+    except ValueError as e:
+        return GeminiAPIError(
+            status_code=422,
+            code="INVALID_OCR_DATA",
+            title="辨識結果缺少必要欄位或格式不符",
+            reason=f"模型有回傳 JSON，但內容未完全符合報表欄位規範：{str(e)}",
+            suggestions=[
+                "確認上傳的圖片為完整的「軋輥組裝報表」，且型號、編號與欄位清晰可辨識。",
+                "若圖片模糊或旋轉角度不佳，建議重新拍攝／截圖後再試。",
+                "可嘗試提高 Thinking level 或切換至較高精度的模型重試。",
+            ],
+            raw_detail=str(e),
+        ).to_response()
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Gemini 辨識錯誤: {str(e)}")
+        return GeminiAPIError(
+            status_code=500,
+            code="UNEXPECTED_ERROR",
+            title="辨識過程發生未預期錯誤",
+            reason="伺服器處理辨識請求時發生未預期的內部異常。",
+            suggestions=[
+                "請先稍候並重新嘗試一次。",
+                "若問題持續發生，請查看下方技術細節或伺服器日誌。",
+            ],
+            raw_detail=f"{type(e).__name__}: {str(e)}",
+        ).to_response()
 
 @app.post("/api/export-excel")
 async def export_excel(data: Dict[str, Any]):
