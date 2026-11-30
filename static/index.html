@@ -43,22 +43,23 @@
         
         <form id="uploadForm">
             <div class="mb-3">
-                <label class="form-label fw-bold">Gemini 模型</label>
+                <label class="form-label fw-bold" for="modelSelect">Gemini 模型</label>
                 <select class="form-select" id="modelSelect" name="model">
-                    <option value="gemini-4-hydrogen">Gemini 4 Hydrogen（最新免費主力）</option>
-                    <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
+                    <option value="gemini-3.5-flash-lite" selected>Gemini 3.5 Flash-Lite（預設・快速省額度）</option>
                     <option value="gemini-3.6-flash">Gemini 3.6 Flash</option>
-                    <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite</option>
+                    <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
+                    <option value="gemini-4-hydrogen">Gemini 4 Hydrogen（最新免費主力）</option>
                 </select>
+                <div class="form-text">若遇到模型壅塞（例如 503 暫時過載）或達到速率限制（429），建議切換成其他模型再試試看。</div>
             </div>
             <div class="mb-3">
                 <label class="form-label fw-bold" for="thinkingLevelSelect">Thinking level</label>
                 <select class="form-select" id="thinkingLevelSelect" name="thinking_level">
                     <option value="low">低</option>
-                    <option value="medium" selected>中（建議）</option>
+                    <option value="medium" selected>中</option>
                     <option value="high">高</option>
                 </select>
-                <div class="form-text">較高的 thinking level 可能增加處理時間與 token 使用量；免費方案仍受模型速率與用量限制。</div>
+                <div class="form-text">切換模型時會自動套用建議值（Lite 模型預設「中」，其他模型預設「低」）；較高的 thinking level 會增加處理時間與 token 使用量。</div>
             </div>
             
             <!-- 拖曳與貼上區塊（支援多檔案） -->
@@ -88,6 +89,38 @@
             <hr>
             <p class="text-muted fw-bold">📋 原始 JSON</p>
             <pre><code id="jsonResult" class="bg-light p-3 d-block rounded" style="max-height: 300px; overflow-y: auto;"></code></pre>
+        </div>
+    </div>
+
+    <!-- 正式錯誤說明跳窗 -->
+    <div class="modal fade" id="errorModal" tabindex="-1" aria-labelledby="errorModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title d-flex align-items-center gap-2" id="errorModalLabel">
+                        <span id="errorModalTitle">辨識失敗</span>
+                        <span class="badge bg-light text-danger" id="errorModalStatusBadge" style="display: none;"></span>
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="關閉"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <h6 class="fw-bold text-secondary mb-1">錯誤原因</h6>
+                        <p class="mb-0" id="errorModalReason"></p>
+                    </div>
+                    <div class="mb-3" id="errorModalSuggestionsWrap">
+                        <h6 class="fw-bold text-secondary mb-2">建議處理方式</h6>
+                        <ul class="mb-0 ps-3" id="errorModalSuggestions"></ul>
+                    </div>
+                    <details class="mt-3" id="errorModalTechWrap" style="display: none;">
+                        <summary class="text-muted small" style="cursor: pointer;">檢視技術細節（供除錯參考）</summary>
+                        <pre class="bg-light border rounded p-2 mt-2 mb-0 small text-break" style="white-space: pre-wrap;"><code id="errorModalTechDetail"></code></pre>
+                    </details>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">關閉</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -183,6 +216,124 @@
             }
         });
 
+        function showErrorModal(errorInfo, context = {}) {
+            const titleEl = document.getElementById('errorModalTitle');
+            const badgeEl = document.getElementById('errorModalStatusBadge');
+            const reasonEl = document.getElementById('errorModalReason');
+            const suggestionsWrap = document.getElementById('errorModalSuggestionsWrap');
+            const suggestionsEl = document.getElementById('errorModalSuggestions');
+            const techWrap = document.getElementById('errorModalTechWrap');
+            const techDetailEl = document.getElementById('errorModalTechDetail');
+
+            titleEl.textContent = errorInfo.title || '辨識失敗';
+
+            if (errorInfo.status_code) {
+                badgeEl.textContent = `HTTP ${errorInfo.status_code}`;
+                badgeEl.style.display = 'inline-block';
+            } else {
+                badgeEl.style.display = 'none';
+            }
+
+            reasonEl.textContent = errorInfo.reason || '發生未預期的錯誤，無法完成辨識。';
+
+            suggestionsEl.innerHTML = '';
+            const suggestions = Array.isArray(errorInfo.suggestions) ? errorInfo.suggestions : [];
+            if (suggestions.length > 0) {
+                suggestions.forEach((item) => {
+                    const li = document.createElement('li');
+                    li.className = 'mb-1';
+                    li.textContent = item;
+                    suggestionsEl.appendChild(li);
+                });
+                suggestionsWrap.style.display = 'block';
+            } else {
+                suggestionsWrap.style.display = 'none';
+            }
+
+            const techLines = [];
+            if (context.model) techLines.push(`模型：${context.model}`);
+            if (context.thinkingLevel) techLines.push(`Thinking level：${context.thinkingLevel}`);
+            if (errorInfo.code) techLines.push(`錯誤代碼：${errorInfo.code}`);
+            if (errorInfo.status_code) techLines.push(`HTTP 狀態碼：${errorInfo.status_code}`);
+            if (errorInfo.raw_detail) techLines.push(`原始訊息：${errorInfo.raw_detail}`);
+
+            if (techLines.length > 0) {
+                techDetailEl.textContent = techLines.join('\n');
+                techWrap.open = false;
+                techWrap.style.display = 'block';
+            } else {
+                techWrap.style.display = 'none';
+            }
+
+            const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('errorModal'));
+            modal.show();
+        }
+
+        // 依模型自動套用建議的 Thinking level：Lite 模型預設 medium，其餘預設 low
+        const modelSelectEl = document.getElementById('modelSelect');
+        const thinkingLevelSelectEl = document.getElementById('thinkingLevelSelect');
+
+        function syncDefaultThinkingLevel() {
+            const isLiteModel = modelSelectEl.value.toLowerCase().includes('lite');
+            thinkingLevelSelectEl.value = isLiteModel ? 'medium' : 'low';
+        }
+
+        modelSelectEl.addEventListener('change', syncDefaultThinkingLevel);
+        syncDefaultThinkingLevel();
+
+        // 上傳前適度縮放過大圖片（長邊上限 2000px、JPEG 品質 0.88），維持表格數字清晰並加快 Free Tier OCR
+        async function compressImageIfNeeded(file) {
+            if (!file.type || !file.type.startsWith('image/')) {
+                return file;
+            }
+            const MAX_DIMENSION = 2000;
+            const SIZE_THRESHOLD = 1.5 * 1024 * 1024;
+
+            return new Promise((resolve) => {
+                const img = new Image();
+                const objectUrl = URL.createObjectURL(file);
+                img.onload = () => {
+                    URL.revokeObjectURL(objectUrl);
+                    const { width, height } = img;
+                    const needsResize = width > MAX_DIMENSION || height > MAX_DIMENSION;
+                    const needsCompress = file.size > SIZE_THRESHOLD;
+
+                    if (!needsResize && !needsCompress) {
+                        resolve(file);
+                        return;
+                    }
+
+                    const scale = needsResize ? Math.min(MAX_DIMENSION / width, MAX_DIMENSION / height) : 1;
+                    const targetWidth = Math.round(width * scale);
+                    const targetHeight = Math.round(height * scale);
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = targetWidth;
+                    canvas.height = targetHeight;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+
+                    canvas.toBlob(
+                        (blob) => {
+                            if (!blob || blob.size >= file.size) {
+                                resolve(file);
+                                return;
+                            }
+                            const baseName = file.name.replace(/\.[^.]+$/, '');
+                            resolve(new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' }));
+                        },
+                        'image/jpeg',
+                        0.88
+                    );
+                };
+                img.onerror = () => {
+                    URL.revokeObjectURL(objectUrl);
+                    resolve(file);
+                };
+                img.src = objectUrl;
+            });
+        }
+
         // 表單提交邏輯
         document.getElementById('uploadForm').addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -194,28 +345,63 @@
             const resultDiv = document.getElementById('result');
 
             if (selectedFiles.length === 0) {
-                alert('請先選擇、拖曳或貼上至少一張報表圖檔！');
+                showErrorModal({
+                    code: 'NO_FILES',
+                    title: '尚未選擇報表檔案',
+                    reason: '請先選擇、拖曳或貼上至少一張報表圖片或 PDF 檔案再開始辨識。',
+                    suggestions: ['點擊上方虛線區塊選擇檔案、直接拖曳檔案進來，或按 Ctrl+V 貼上截圖。']
+                });
                 return;
             }
 
-            const formData = new FormData();
-            // 將所有檔案放入 formData 中，名稱為 files
-            selectedFiles.forEach((file) => {
-                formData.append('files', file);
-            });
-            formData.append('model', modelSelect.value);
-            formData.append('thinking_level', thinkingLevelSelect.value);
-
             btn.disabled = true;
-            loadingText.textContent = `使用 Gemini 同時辨識 ${selectedFiles.length} 頁報表中...`;
+            loadingText.textContent = `準備圖片並使用 Gemini 辨識 ${selectedFiles.length} 頁報表中...`;
             loading.style.display = 'block';
             resultDiv.style.display = 'none';
 
+            const requestContext = {
+                model: modelSelect.value,
+                thinkingLevel: thinkingLevelSelect.value,
+            };
+
             try {
+                const preparedFiles = await Promise.all(selectedFiles.map(compressImageIfNeeded));
+                const formData = new FormData();
+                // 將所有檔案放入 formData 中，名稱為 files
+                preparedFiles.forEach((file) => {
+                    formData.append('files', file);
+                });
+                formData.append('model', modelSelect.value);
+                formData.append('thinking_level', thinkingLevelSelect.value);
+
+                loadingText.textContent = `使用 ${modelSelect.value} 同時辨識 ${preparedFiles.length} 頁報表中...`;
+
                 const response = await fetch('/api/ocr', { method: 'POST', body: formData });
                 if (!response.ok) {
-                    const err = await response.json();
-                    throw new Error(err.detail || '伺服器錯誤');
+                    let errPayload = null;
+                    try {
+                        errPayload = await response.json();
+                    } catch (_) {
+                        errPayload = null;
+                    }
+
+                    if (errPayload && errPayload.error) {
+                        showErrorModal(errPayload.error, requestContext);
+                    } else {
+                        showErrorModal({
+                            status_code: response.status,
+                            code: 'HTTP_ERROR',
+                            title: `伺服器回應錯誤（${response.status}）`,
+                            reason: (errPayload && errPayload.detail) || '伺服器無法完成此次辨識請求。',
+                            suggestions: [
+                                '請稍候再試，或嘗試切換其他模型與較低的 Thinking level。',
+                                '若問題持續，請檢查伺服器日誌。'
+                            ],
+                            raw_detail: (errPayload && errPayload.detail) || response.statusText
+                        }, requestContext);
+                    }
+                    loading.style.display = 'none';
+                    return;
                 }
 
                 parsedData = await response.json();
@@ -223,7 +409,16 @@
                 loading.style.display = 'none';
                 resultDiv.style.display = 'block';
             } catch (error) {
-                alert('❌ 辨識失敗: ' + error.message);
+                showErrorModal({
+                    code: 'NETWORK_ERROR',
+                    title: '無法連線至後端伺服器',
+                    reason: '瀏覽器無法連線到辨識伺服器，或請求在傳輸過程中被中斷／逾時。',
+                    suggestions: [
+                        '確認本機或遠端 FastAPI 伺服器仍在執行中。',
+                        '檢查網路連線是否穩定，若上傳檔案過多請減少頁數後重試。'
+                    ],
+                    raw_detail: error.message
+                }, requestContext);
                 loading.style.display = 'none';
             } finally {
                 btn.disabled = false;
