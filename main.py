@@ -85,6 +85,7 @@ class ReportOCRRecognizer:
     """.strip()
 
     THINKING_LEVELS = {"low", "medium", "high"}
+    MEDIA_RESOLUTION = "MEDIA_RESOLUTION_HIGH"
 
     def __init__(self, api_key: str, model: str, thinking_level: str = "medium"):
         if not api_key:
@@ -139,7 +140,7 @@ class ReportOCRRecognizer:
             ],
             "generationConfig": {
                 "responseMimeType": "application/json",
-                "mediaResolution": "MEDIA_RESOLUTION_HIGH",
+                "mediaResolution": self.MEDIA_RESOLUTION,
                 "thinkingConfig": {"thinkingLevel": self.thinking_level},
             },
         }
@@ -684,6 +685,10 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 @app.get("/")
 async def root():
     return RedirectResponse(url="/static/index.html")
+
+@app.get("/api/config")
+async def get_config():
+    return {"media_resolution": ReportOCRRecognizer.MEDIA_RESOLUTION}
 
 load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")

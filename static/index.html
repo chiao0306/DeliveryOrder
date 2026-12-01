@@ -51,6 +51,7 @@
                     <option value="gemini-4-hydrogen">Gemini 4 Hydrogen（最新免費主力）</option>
                 </select>
                 <div class="form-text">若遇到模型壅塞（例如 503 暫時過載）或達到速率限制（429），建議切換成其他模型再試試看。</div>
+                <div class="form-text">目前 Media Resolution：<code id="mediaResolutionValue">MEDIA_RESOLUTION_HIGH</code></div>
             </div>
             <div class="mb-3">
                 <label class="form-label fw-bold" for="thinkingLevelSelect">Thinking level</label>
@@ -280,6 +281,20 @@
 
         modelSelectEl.addEventListener('change', syncDefaultThinkingLevel);
         syncDefaultThinkingLevel();
+
+        async function loadOcrConfig() {
+            try {
+                const resp = await fetch('/api/config');
+                if (!resp.ok) return;
+                const config = await resp.json();
+                if (config && config.media_resolution) {
+                    document.getElementById('mediaResolutionValue').textContent = config.media_resolution;
+                }
+            } catch (_) {
+                // 保持頁面預設顯示值
+            }
+        }
+        loadOcrConfig();
 
         // 上傳前適度縮放過大圖片（長邊上限 2000px、JPEG 品質 0.88），維持表格數字清晰並加快 Free Tier OCR
         async function compressImageIfNeeded(file) {
