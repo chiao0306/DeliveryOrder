@@ -178,7 +178,7 @@
             flex: 0 0 auto;
         }
 
-        /* 🔍 🌓 右上角功能圖示按鈕（查詢系統返回鈕與深淺色主題切換鈕一致） */
+        /* 🔍 🌓 右上角功能按鈕（查詢系統連結與深淺色主題切換鈕一致） */
         .header-icon-btn,
         .theme-toggle-btn {
             width: 38px;
@@ -197,6 +197,19 @@
             box-shadow: none;
             transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
             -webkit-tap-highlight-color: transparent;
+        }
+        /* 寬螢幕時展開顯示「稽核紀錄查詢」文字，手機 / 窄螢幕自動收合為放大鏡圖示 */
+        .header-link-btn {
+            width: auto;
+            padding: 0 14px;
+            gap: 7px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            line-height: 1;
+            white-space: nowrap;
+        }
+        .header-link-btn svg {
+            flex-shrink: 0;
         }
         .header-icon-btn:hover,
         .theme-toggle-btn:hover {
@@ -801,6 +814,14 @@
             .page-title-row h1 {
                 font-size: 1.18rem;
             }
+            .header-link-btn {
+                width: 38px;
+                padding: 0;
+                gap: 0;
+            }
+            .header-link-btn .header-btn-label {
+                display: none;
+            }
             .settings-grid {
                 grid-template-columns: 1fr;
                 gap: 14px;
@@ -831,11 +852,12 @@
                 </h1>
             </div>
             <div class="page-header-actions">
-                <a href="https://jobnosearch-823947357968.asia-east1.run.app/" class="header-icon-btn" aria-label="前往工令稽核查詢系統" title="前往工令稽核查詢系統">
+                <a href="https://jobnosearch-823947357968.asia-east1.run.app/" class="header-icon-btn header-link-btn" aria-label="前往工令稽核查詢系統" title="前往工令稽核查詢系統">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <circle cx="11" cy="11" r="8"></circle>
                         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                     </svg>
+                    <span class="header-btn-label">稽核紀錄查詢</span>
                 </a>
                 <button type="button" id="themeToggleBtn" class="theme-toggle-btn" aria-label="切換深淺色主題" title="切換深淺色主題" onclick="toggleTheme()">
                     <!-- 淺色模式時顯示月亮圖示（點擊切換至深色） -->
