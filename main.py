@@ -745,7 +745,7 @@ async def analyze_ocr(
             suggestions=[
                 "確認報表圖片清晰且包含完整表格，再重新辨識一次。",
                 "若頁數較多，請拆成較少頁數分批上傳，避免輸出長度被截斷。",
-                "可切換為 Gemini 3.8 Flash 或 Gemini 4 Hydrogen 提高結構化輸出穩定度。",
+                "可切換為 Gemini Helium、Gemini 4 Hydrogen 或 Gemini 3.8 Flash 提高結構化輸出穩定度。",
             ],
             raw_detail=str(e),
         ).to_response()
