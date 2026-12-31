@@ -40,6 +40,9 @@
             --accent-hover: #ab3120;
             --accent-soft: rgba(200, 62, 43, 0.09);
             --accent-glow: transparent;
+            --btn-red: #c83e2b;
+            --btn-red-hover: #ab3120;
+            --btn-red-text: #ffffff;
             --danger: #b91c1c;
             --danger-hover: #991b1b;
             --pass-bg: rgba(22, 101, 52, 0.09);
@@ -77,6 +80,9 @@
             --accent-hover: #ec6d5a;
             --accent-soft: rgba(224, 90, 71, 0.15);
             --accent-glow: transparent;
+            --btn-red: #c94432;
+            --btn-red-hover: #d85442;
+            --btn-red-text: #ffffff;
             --danger: #dc2626;
             --danger-hover: #b91c1c;
             --pass-bg: rgba(52, 211, 153, 0.12);
@@ -406,12 +412,12 @@
             width: 100%;
             height: 46px;
             font-size: 15px;
-            background-color: var(--ink-action);
-            color: var(--ink-action-text);
+            background-color: var(--btn-red);
+            color: var(--btn-red-text);
             box-shadow: none;
         }
         .btn-primary:hover:not(:disabled) {
-            background-color: var(--ink-action-hover);
+            background-color: var(--btn-red-hover);
         }
 
         .btn-success {
