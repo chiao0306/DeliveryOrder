@@ -4,8 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>輥輪組裝報表 OCR 分析</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script>
-        // 🌓 預先套用深淺色主題：優先採用使用者手動切換設定，否則預設深色模式，避免畫面閃爍
+        // 同步預先套用深淺色主題：優先採用使用者手動切換設定，否則預設深色模式，避免畫面閃爍
         (function () {
             var theme = 'dark';
             try {
@@ -16,77 +19,76 @@
         })();
     </script>
     <style>
-        /* 🎨 全站設計變數（與 JobNoSearch 主頁風格一致） */
+        /* 全站設計變數（Taste Skill 2.6 — 安靜底色、清晰 1px 邊界、單一強調色、無光暈與毛玻璃） */
         :root {
             color-scheme: light;
-            --bg-canvas: #f3f5f9;
-            --bg-glow-1: rgba(229, 72, 77, 0.065);
-            --bg-glow-2: rgba(59, 130, 246, 0.06);
-            --surface: rgba(255, 255, 255, 0.88);
+            --bg-canvas: #f4f3ef;
+            --surface: #ffffff;
             --surface-solid: #ffffff;
-            --surface-subtle: #f8fafc;
-            --surface-muted: #f1f5f9;
-            --surface-hover: #f4f6fa;
-            --surface-glass: rgba(255, 255, 255, 0.82);
-            --surface-glass-strong: rgba(255, 255, 255, 0.90);
-            --border: rgba(15, 23, 42, 0.08);
-            --border-strong: rgba(15, 23, 42, 0.14);
-            --text: #0f172a;
-            --text-secondary: #475569;
-            --text-muted: #64748b;
-            --accent: #e5484d;
-            --accent-hover: #d13438;
-            --accent-soft: rgba(229, 72, 77, 0.10);
-            --accent-glow: rgba(229, 72, 77, 0.22);
-            --danger: #dc2626;
-            --danger-hover: #b91c1c;
-            --pass-bg: rgba(16, 185, 129, 0.12);
-            --pass-text: #047857;
-            --pass-border: rgba(16, 185, 129, 0.24);
-            --excel-btn: #15803d;
-            --excel-btn-hover: #166534;
-            --excel-btn-glow: rgba(21, 128, 61, 0.26);
-            --fail-bg: rgba(229, 72, 77, 0.11);
-            --fail-text: #be123c;
-            --fail-border: rgba(229, 72, 77, 0.24);
-            --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px -8px rgba(15, 23, 42, 0.08);
-            --shadow-float: 0 4px 14px rgba(15, 23, 42, 0.08), 0 20px 44px -12px rgba(15, 23, 42, 0.18);
+            --surface-subtle: #faf9f6;
+            --surface-muted: #eeece6;
+            --surface-hover: #f3f1ec;
+            --border: rgba(20, 22, 26, 0.11);
+            --border-strong: rgba(20, 22, 26, 0.20);
+            --text: #14161a;
+            --text-secondary: #3f444e;
+            --text-muted: #656c78;
+            --ink-action: #14161a;
+            --ink-action-hover: #2a2e36;
+            --ink-action-text: #ffffff;
+            --accent: #c83e2b;
+            --accent-hover: #ab3120;
+            --accent-soft: rgba(200, 62, 43, 0.09);
+            --accent-glow: transparent;
+            --danger: #b91c1c;
+            --danger-hover: #991b1b;
+            --pass-bg: rgba(22, 101, 52, 0.09);
+            --pass-text: #166534;
+            --pass-border: rgba(22, 101, 52, 0.22);
+            --excel-btn: #166534;
+            --excel-btn-hover: #14532d;
+            --fail-bg: rgba(200, 62, 43, 0.09);
+            --fail-text: #b42318;
+            --fail-border: rgba(200, 62, 43, 0.24);
+            --shadow-card: none;
+            --shadow-float: 0 12px 32px -8px rgba(20, 22, 26, 0.18), 0 2px 6px rgba(20, 22, 26, 0.08);
+            --r-lg: 10px;
+            --r-md: 8px;
+            --r-sm: 5px;
         }
 
         :root[data-theme="dark"] {
             color-scheme: dark;
-            --bg-canvas: #0d1016;
-            --bg-glow-1: rgba(242, 95, 100, 0.09);
-            --bg-glow-2: rgba(56, 189, 248, 0.06);
-            --surface: rgba(24, 28, 36, 0.86);
-            --surface-solid: #181c24;
-            --surface-subtle: #1e232d;
-            --surface-muted: #252b37;
-            --surface-hover: #242a35;
-            --surface-glass: rgba(24, 28, 36, 0.80);
-            --surface-glass-strong: rgba(28, 33, 43, 0.88);
-            --border: rgba(255, 255, 255, 0.08);
-            --border-strong: rgba(255, 255, 255, 0.15);
-            --text: #f1f5f9;
-            --text-secondary: #cbd5e1;
-            --text-muted: #94a3b8;
-            --accent: #f25f64;
-            --accent-hover: #e5484d;
-            --accent-soft: rgba(242, 95, 100, 0.16);
-            --accent-glow: rgba(242, 95, 100, 0.28);
-            --danger: #ef4444;
-            --danger-hover: #dc2626;
-            --pass-bg: rgba(52, 211, 153, 0.14);
+            --bg-canvas: #0e1013;
+            --surface: #16191e;
+            --surface-solid: #16191e;
+            --surface-subtle: #1c2026;
+            --surface-muted: #242932;
+            --surface-hover: #212630;
+            --border: rgba(255, 255, 255, 0.10);
+            --border-strong: rgba(255, 255, 255, 0.18);
+            --text: #f3f4f6;
+            --text-secondary: #c5cbd4;
+            --text-muted: #8d95a3;
+            --ink-action: #f3f4f6;
+            --ink-action-hover: #dfe3e8;
+            --ink-action-text: #0e1013;
+            --accent: #e05a47;
+            --accent-hover: #ec6d5a;
+            --accent-soft: rgba(224, 90, 71, 0.15);
+            --accent-glow: transparent;
+            --danger: #dc2626;
+            --danger-hover: #b91c1c;
+            --pass-bg: rgba(52, 211, 153, 0.12);
             --pass-text: #6ee7b7;
-            --pass-border: rgba(52, 211, 153, 0.26);
-            --excel-btn: #16a34a;
-            --excel-btn-hover: #15803d;
-            --excel-btn-glow: rgba(22, 163, 74, 0.30);
-            --fail-bg: rgba(248, 113, 113, 0.14);
+            --pass-border: rgba(52, 211, 153, 0.25);
+            --excel-btn: #15803d;
+            --excel-btn-hover: #166534;
+            --fail-bg: rgba(248, 113, 113, 0.13);
             --fail-text: #fca5a5;
             --fail-border: rgba(248, 113, 113, 0.26);
-            --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.30), 0 14px 36px -8px rgba(0, 0, 0, 0.55);
-            --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.45), 0 24px 48px -12px rgba(0, 0, 0, 0.65);
+            --shadow-card: none;
+            --shadow-float: 0 16px 40px -10px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.35);
         }
 
         *, *::before, *::after {
@@ -98,14 +100,10 @@
         }
 
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", Roboto, Helvetica, Arial, sans-serif;
+            font-family: "Inter", "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
             padding: 20px 16px;
             padding-top: max(20px, env(safe-area-inset-top));
             background-color: var(--bg-canvas);
-            background-image:
-                radial-gradient(circle at 12% 8%, var(--bg-glow-1), transparent 42%),
-                radial-gradient(circle at 88% 90%, var(--bg-glow-2), transparent 44%);
-            background-attachment: fixed;
             color: var(--text);
             margin: 0;
             line-height: 1.6;
@@ -117,12 +115,10 @@
         .container {
             max-width: 900px;
             margin: 0 auto;
-            background: var(--surface);
-            backdrop-filter: blur(16px) saturate(140%);
-            -webkit-backdrop-filter: blur(16px) saturate(140%);
+            background: var(--surface-solid);
             border: 1px solid var(--border);
-            padding: 24px;
-            border-radius: 18px;
+            padding: 24px 26px;
+            border-radius: var(--r-lg);
             box-shadow: var(--shadow-card);
         }
 
@@ -132,7 +128,7 @@
             justify-content: space-between;
             align-items: center;
             gap: 12px;
-            margin-bottom: 22px;
+            margin-bottom: 20px;
             padding-bottom: 16px;
             border-bottom: 1px solid var(--border);
         }
@@ -148,9 +144,10 @@
 
         .page-title-row h1 {
             margin: 0;
-            font-size: 1.38rem;
+            font-size: 1.32rem;
             font-weight: 700;
-            letter-spacing: -0.01em;
+            letter-spacing: -0.02em;
+            text-wrap: balance;
             color: var(--text);
             display: flex;
             align-items: center;
@@ -160,10 +157,6 @@
         }
 
         .page-title-icon {
-            width: 32px;
-            height: 32px;
-            border-radius: 9px;
-            background: var(--accent-soft);
             color: var(--accent);
             display: inline-flex;
             align-items: center;
@@ -178,7 +171,7 @@
             flex: 0 0 auto;
         }
 
-        /* 🔍 🌓 右上角功能按鈕（查詢系統連結與深淺色主題切換鈕一致） */
+        /* 右上角功能按鈕（查詢系統連結與深淺色主題切換鈕一致） */
         .header-icon-btn,
         .theme-toggle-btn {
             width: 38px;
@@ -188,22 +181,22 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            background-color: var(--surface-muted);
+            background-color: var(--surface-subtle);
             color: var(--text-secondary);
             border: 1px solid var(--border);
-            border-radius: 10px;
+            border-radius: var(--r-md);
             text-decoration: none;
             cursor: pointer;
             box-shadow: none;
-            transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
             -webkit-tap-highlight-color: transparent;
         }
         /* 寬螢幕時展開顯示「稽核紀錄查詢」文字，手機 / 窄螢幕自動收合為放大鏡圖示 */
         .header-link-btn {
             width: auto;
-            padding: 0 14px;
+            padding: 0 13px;
             gap: 7px;
-            font-size: 0.875rem;
+            font-size: 13.5px;
             font-weight: 600;
             line-height: 1;
             white-space: nowrap;
@@ -213,13 +206,13 @@
         }
         .header-icon-btn:hover,
         .theme-toggle-btn:hover {
-            background-color: var(--accent-soft);
-            border-color: rgba(229, 72, 77, 0.30);
-            color: var(--accent);
+            background-color: var(--surface-hover);
+            border-color: var(--border-strong);
+            color: var(--text);
         }
         .header-icon-btn:active,
         .theme-toggle-btn:active {
-            transform: scale(0.95);
+            transform: scale(0.96);
         }
         .header-icon-btn:focus-visible,
         .theme-toggle-btn:focus-visible {
@@ -251,7 +244,7 @@
         }
 
         .form-group label {
-            font-size: 0.88rem;
+            font-size: 0.875rem;
             font-weight: 600;
             color: var(--text-secondary);
             letter-spacing: 0.01em;
@@ -259,20 +252,26 @@
 
         .form-select {
             width: 100%;
-            padding: 11px 12px;
+            padding: 10px 12px;
             font-size: 14.5px;
             font-family: inherit;
             color: var(--text);
             background-color: var(--surface-solid);
             border: 1px solid var(--border-strong);
-            border-radius: 10px;
-            transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+            border-radius: var(--r-md);
+            transition: border-color 0.15s ease, background-color 0.15s ease;
             cursor: pointer;
+        }
+        .form-select:hover {
+            background-color: var(--surface-subtle);
         }
         .form-select:focus {
             outline: none;
             border-color: var(--accent);
-            box-shadow: 0 0 0 3px var(--accent-soft);
+        }
+        .form-select:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
         }
 
         .form-hint {
@@ -287,7 +286,7 @@
 
         .upload-section > label {
             display: block;
-            font-size: 0.88rem;
+            font-size: 0.875rem;
             font-weight: 600;
             color: var(--text-secondary);
             margin-bottom: 8px;
@@ -295,13 +294,13 @@
 
         /* 拖曳與貼上區塊 */
         .drop-zone {
-            border: 2px dashed var(--border-strong);
-            border-radius: 14px;
-            padding: 32px 20px;
+            border: 1.5px dashed var(--border-strong);
+            border-radius: var(--r-lg);
+            padding: 30px 20px;
             text-align: center;
             background-color: var(--surface-subtle);
             cursor: pointer;
-            transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
         }
         .drop-zone:hover {
             background-color: var(--surface-hover);
@@ -311,13 +310,18 @@
             background-color: var(--accent-soft);
             border-color: var(--accent);
         }
+        .drop-zone:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
 
         .drop-zone-icon {
-            width: 44px;
-            height: 44px;
+            width: 42px;
+            height: 42px;
             margin: 0 auto 10px;
-            border-radius: 12px;
-            background: var(--accent-soft);
+            border-radius: var(--r-md);
+            background: var(--surface-solid);
+            border: 1px solid var(--border);
             color: var(--accent);
             display: flex;
             align-items: center;
@@ -327,19 +331,20 @@
         .drop-zone-prompt {
             color: var(--text);
             font-weight: 600;
-            font-size: 0.96rem;
+            font-size: 0.95rem;
         }
         .drop-zone-sub {
             margin-top: 4px;
             color: var(--text-muted);
-            font-size: 0.83rem;
+            font-size: 0.825rem;
         }
 
         .file-list-title {
             color: var(--text);
             font-weight: 700;
-            font-size: 0.95rem;
+            font-size: 0.94rem;
             margin-bottom: 10px;
+            font-variant-numeric: tabular-nums lining-nums;
         }
 
         .file-list-items {
@@ -352,13 +357,14 @@
         .file-item {
             display: inline-flex;
             align-items: center;
-            background: var(--surface-muted);
+            background: var(--surface-solid);
             color: var(--text);
             border: 1px solid var(--border);
-            padding: 5px 11px;
-            border-radius: 8px;
-            font-size: 0.86rem;
+            padding: 4px 10px;
+            border-radius: var(--r-sm);
+            font-size: 0.84rem;
             font-weight: 500;
+            font-variant-numeric: tabular-nums lining-nums;
         }
 
         .file-list-actions {
@@ -369,7 +375,7 @@
             display: none !important;
         }
 
-        /* 按鈕系統 */
+        /* 按鈕系統（主要操作使用高對比墨色，Excel 匯出維持扁平綠） */
         .btn {
             display: inline-flex;
             align-items: center;
@@ -377,39 +383,44 @@
             gap: 8px;
             font-family: inherit;
             font-weight: 600;
-            border-radius: 12px;
+            border-radius: var(--r-md);
             cursor: pointer;
             border: none;
-            transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+            box-shadow: none;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease, opacity 0.15s ease;
             -webkit-tap-highlight-color: transparent;
         }
         .btn:active:not(:disabled) {
             transform: scale(0.985);
         }
+        .btn:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
         .btn:disabled {
-            opacity: 0.58;
+            opacity: 0.55;
             cursor: not-allowed;
         }
 
         .btn-primary {
             width: 100%;
-            height: 48px;
-            font-size: 15.5px;
-            background-color: var(--accent);
-            color: #ffffff;
-            box-shadow: 0 3px 10px var(--accent-glow);
+            height: 46px;
+            font-size: 15px;
+            background-color: var(--ink-action);
+            color: var(--ink-action-text);
+            box-shadow: none;
         }
         .btn-primary:hover:not(:disabled) {
-            background-color: var(--accent-hover);
+            background-color: var(--ink-action-hover);
         }
 
         .btn-success {
             width: 100%;
-            height: 46px;
-            font-size: 15px;
+            height: 44px;
+            font-size: 14.5px;
             background-color: var(--excel-btn);
             color: #ffffff;
-            box-shadow: 0 3px 10px var(--excel-btn-glow);
+            box-shadow: none;
             margin-bottom: 16px;
         }
         .btn-success:hover:not(:disabled) {
@@ -420,22 +431,22 @@
             height: 32px;
             padding: 0 12px;
             font-size: 13px;
-            border-radius: 8px;
-            background-color: var(--accent-soft);
-            color: var(--accent);
-            border: 1px solid rgba(229, 72, 77, 0.25);
+            border-radius: var(--r-sm);
+            background-color: var(--fail-bg);
+            color: var(--fail-text);
+            border: 1px solid var(--fail-border);
         }
         .btn-soft-danger:hover {
-            background-color: rgba(229, 72, 77, 0.20);
-            border-color: rgba(229, 72, 77, 0.40);
+            border-color: var(--accent);
+            color: var(--accent);
         }
 
         .btn-secondary {
-            height: 38px;
-            padding: 0 16px;
-            font-size: 14px;
-            border-radius: 10px;
-            background-color: var(--surface-muted);
+            height: 36px;
+            padding: 0 14px;
+            font-size: 13.5px;
+            border-radius: var(--r-md);
+            background-color: var(--surface-subtle);
             color: var(--text-secondary);
             border: 1px solid var(--border);
         }
@@ -453,14 +464,14 @@
             text-align: center;
             background: var(--surface-subtle);
             border: 1px solid var(--border);
-            border-radius: 14px;
+            border-radius: var(--r-md);
         }
 
         .spinner {
-            width: 34px;
-            height: 34px;
+            width: 32px;
+            height: 32px;
             margin: 0 auto 12px;
-            border: 3px solid var(--border-strong);
+            border: 2.5px solid var(--border-strong);
             border-top-color: var(--accent);
             border-radius: 50%;
             animation: spin 0.8s linear infinite;
@@ -474,7 +485,8 @@
             margin: 0;
             color: var(--text-secondary);
             font-weight: 600;
-            font-size: 0.95rem;
+            font-size: 0.94rem;
+            font-variant-numeric: tabular-nums lining-nums;
         }
 
         /* 結果顯示區 */
@@ -489,29 +501,32 @@
             display: flex;
             align-items: center;
             gap: 8px;
-            padding: 12px 16px;
-            border-radius: 12px;
+            padding: 11px 14px;
+            border-radius: var(--r-md);
             background: var(--pass-bg);
             color: var(--pass-text);
             border: 1px solid var(--pass-border);
-            font-weight: 700;
-            font-size: 0.95rem;
+            font-weight: 600;
+            font-size: 0.94rem;
             margin-bottom: 14px;
+        }
+        .alert-success svg {
+            flex-shrink: 0;
         }
 
         /* 手風琴結果卡片 */
         .accordion {
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 8px;
         }
 
         .accordion-item {
             background: var(--surface-solid);
             border: 1px solid var(--border);
-            border-radius: 12px;
+            border-radius: var(--r-md);
             overflow: hidden;
-            transition: border-color 0.16s ease;
+            transition: border-color 0.15s ease;
         }
         .accordion-item.open {
             border-color: var(--border-strong);
@@ -527,12 +542,12 @@
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            padding: 13px 16px;
+            padding: 12px 15px;
             background: transparent;
             color: var(--text);
             border: none;
             font-family: inherit;
-            font-size: 0.95rem;
+            font-size: 0.94rem;
             font-weight: 600;
             text-align: left;
             cursor: pointer;
@@ -541,10 +556,14 @@
         .accordion-button:hover {
             background-color: var(--surface-hover);
         }
+        .accordion-button:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: -2px;
+        }
         .accordion-button .accordion-chevron {
             color: var(--text-muted);
             display: inline-flex;
-            transition: transform 0.2s ease;
+            transition: transform 0.18s ease;
             flex-shrink: 0;
         }
         .accordion-item.open .accordion-button .accordion-chevron {
@@ -555,22 +574,24 @@
         .accordion-count-badge {
             display: inline-flex;
             align-items: center;
-            padding: 2px 9px;
+            padding: 2px 8px;
             margin-left: 8px;
-            border-radius: 999px;
+            border-radius: var(--r-sm);
+            font-family: "JetBrains Mono", "Inter", monospace;
+            font-variant-numeric: tabular-nums lining-nums;
             font-size: 12px;
-            font-weight: 700;
+            font-weight: 600;
             background: var(--accent-soft);
             color: var(--accent);
         }
         .accordion-empty-badge {
             display: inline-flex;
             align-items: center;
-            padding: 2px 9px;
+            padding: 2px 8px;
             margin-left: 8px;
-            border-radius: 999px;
+            border-radius: var(--r-sm);
             font-size: 12px;
-            font-weight: 600;
+            font-weight: 500;
             background: var(--surface-muted);
             color: var(--text-muted);
         }
@@ -580,7 +601,7 @@
             padding: 14px 16px;
             border-top: 1px solid var(--border);
             background: var(--surface-subtle);
-            font-size: 0.92rem;
+            font-size: 0.91rem;
             line-height: 1.75;
             color: var(--text);
         }
@@ -589,31 +610,47 @@
         }
 
         .roller-type-title {
-            display: inline-block;
-            margin-top: 6px;
-            margin-bottom: 2px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            margin-top: 10px;
+            margin-bottom: 4px;
             color: var(--text);
             font-weight: 700;
+            font-size: 0.9rem;
+        }
+        .roller-type-title::before {
+            content: "";
+            width: 3px;
+            height: 13px;
+            border-radius: 2px;
+            background: var(--accent);
+            flex-shrink: 0;
         }
         .roller-type-title:first-child {
             margin-top: 0;
         }
 
         .roller-row {
-            padding-left: 10px;
+            padding-left: 12px;
             color: var(--text-secondary);
+            font-variant-numeric: tabular-nums lining-nums;
         }
         .roller-row code {
-            background: var(--surface-muted);
+            background: var(--surface-solid);
             color: var(--accent);
             border: 1px solid var(--border);
             padding: 1px 6px;
-            border-radius: 6px;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 0.86rem;
+            border-radius: var(--r-sm);
+            font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-variant-numeric: tabular-nums lining-nums;
+            font-size: 0.84rem;
         }
         .roller-row strong {
             color: var(--text);
+            font-family: "JetBrains Mono", "Inter", monospace;
+            font-variant-numeric: tabular-nums lining-nums;
+            font-weight: 600;
         }
 
         .muted-text {
@@ -627,33 +664,35 @@
         }
 
         .json-title {
+            display: flex;
+            align-items: center;
+            gap: 7px;
             margin: 0 0 8px;
             color: var(--text-muted);
-            font-weight: 700;
-            font-size: 0.9rem;
+            font-weight: 600;
+            font-size: 0.875rem;
         }
 
         .json-pre {
             margin: 0;
             background: var(--surface-subtle);
             border: 1px solid var(--border);
-            border-radius: 12px;
+            border-radius: var(--r-md);
             padding: 14px;
             max-height: 300px;
             overflow-y: auto;
-            font-size: 0.84rem;
+            font-size: 0.825rem;
             line-height: 1.55;
             color: var(--text-secondary);
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-variant-numeric: tabular-nums lining-nums;
         }
 
-        /* 錯誤說明跳窗 */
+        /* 錯誤說明跳窗（無毛玻璃遮罩，維持純淨陰影層級） */
         .modal-backdrop {
             position: fixed;
             inset: 0;
-            background: rgba(9, 13, 22, 0.62);
-            backdrop-filter: blur(4px);
-            -webkit-backdrop-filter: blur(4px);
+            background: rgba(14, 16, 19, 0.56);
             display: none;
             align-items: center;
             justify-content: center;
@@ -672,7 +711,7 @@
             flex-direction: column;
             background: var(--surface-solid);
             border: 1px solid var(--border-strong);
-            border-radius: 16px;
+            border-radius: var(--r-lg);
             box-shadow: var(--shadow-float);
             overflow: hidden;
         }
@@ -682,14 +721,14 @@
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            padding: 16px 20px;
+            padding: 15px 20px;
             background: var(--fail-bg);
             border-bottom: 1px solid var(--fail-border);
         }
 
         .modal-title {
             margin: 0;
-            font-size: 1.05rem;
+            font-size: 1.02rem;
             font-weight: 700;
             color: var(--fail-text);
             display: flex;
@@ -702,9 +741,11 @@
             display: inline-flex;
             align-items: center;
             padding: 2px 8px;
-            border-radius: 999px;
+            border-radius: var(--r-sm);
+            font-family: "JetBrains Mono", "Inter", monospace;
+            font-variant-numeric: tabular-nums lining-nums;
             font-size: 12px;
-            font-weight: 700;
+            font-weight: 600;
             background: var(--surface-solid);
             color: var(--fail-text);
             border: 1px solid var(--fail-border);
@@ -714,7 +755,7 @@
             width: 32px;
             height: 32px;
             padding: 0;
-            border-radius: 8px;
+            border-radius: var(--r-sm);
             border: 1px solid transparent;
             background: transparent;
             color: var(--fail-text);
@@ -725,7 +766,11 @@
             transition: background-color 0.15s ease;
         }
         .modal-close-btn:hover {
-            background: rgba(229, 72, 77, 0.16);
+            background: var(--fail-bg);
+        }
+        .modal-close-btn:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
         }
 
         .modal-body {
@@ -743,7 +788,7 @@
 
         .modal-section h6 {
             margin: 0 0 6px;
-            font-size: 0.85rem;
+            font-size: 0.84rem;
             font-weight: 700;
             color: var(--text-muted);
         }
@@ -751,14 +796,14 @@
         .modal-section p {
             margin: 0;
             color: var(--text);
-            font-size: 0.94rem;
+            font-size: 0.93rem;
         }
 
         .modal-suggestions {
             margin: 0;
             padding-left: 20px;
             color: var(--text-secondary);
-            font-size: 0.92rem;
+            font-size: 0.91rem;
         }
         .modal-suggestions li {
             margin-bottom: 5px;
@@ -768,7 +813,7 @@
             margin-top: 14px;
             background: var(--surface-subtle);
             border: 1px solid var(--border);
-            border-radius: 10px;
+            border-radius: var(--r-md);
             padding: 10px 12px;
         }
         .tech-details summary {
@@ -778,17 +823,23 @@
             font-weight: 600;
             user-select: none;
         }
+        .tech-details summary:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+            border-radius: var(--r-sm);
+        }
         .tech-details pre {
             margin: 10px 0 0;
             padding: 10px;
             background: var(--surface-solid);
             border: 1px solid var(--border);
-            border-radius: 8px;
+            border-radius: var(--r-sm);
             font-size: 0.8rem;
             color: var(--text-secondary);
             white-space: pre-wrap;
             word-break: break-word;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-variant-numeric: tabular-nums lining-nums;
         }
 
         .modal-footer {
@@ -806,7 +857,7 @@
             }
             .container {
                 padding: 18px 16px;
-                border-radius: 16px;
+                border-radius: var(--r-lg);
             }
             .page-header {
                 align-items: flex-start;
@@ -828,6 +879,15 @@
             }
             .drop-zone {
                 padding: 24px 14px;
+            }
+        }
+
+        /* 尊重使用者減少動態偏好設定 */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
             }
         }
     </style>
@@ -933,11 +993,30 @@
         </div>
 
         <div id="result">
-            <div class="alert-success">✅ Gemini 辨識成功！</div>
-            <button type="button" class="btn btn-success" id="downloadBtn">📥 下載 Excel 報表</button>
+            <div class="alert-success">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+                <span>Gemini 辨識成功！</span>
+            </div>
+            <button type="button" class="btn btn-success" id="downloadBtn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>下載 Excel 報表</span>
+            </button>
             <div class="accordion" id="accordionResult"></div>
             <hr class="section-divider">
-            <p class="json-title">📋 原始 JSON</p>
+            <p class="json-title">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="16 18 22 12 16 6"></polyline>
+                    <polyline points="8 6 2 12 8 18"></polyline>
+                </svg>
+                <span>原始 JSON</span>
+            </p>
             <pre class="json-pre"><code id="jsonResult"></code></pre>
         </div>
     </div>
@@ -978,7 +1057,7 @@
     </div>
 
     <script>
-        // 🌓 深淺色主題切換控制：預設深色模式，手動切換後以右上角設定為主
+        // 深淺色主題切換控制：預設深色模式，手動切換後以右上角設定為主
         const THEME_STORAGE_KEY = 'jobnosearch_theme';
 
         function getSavedTheme() {
@@ -1374,7 +1453,7 @@
                     const keys = Object.keys(rollers);
                     if (keys.length > 0) {
                         totalCount += keys.length;
-                        contentHtml += `<div class="roller-type-title">🔹 型號：${escapeHtml(rType)}</div>`;
+                        contentHtml += `<div class="roller-type-title">型號：${escapeHtml(rType)}</div>`;
                         for (const [rId, size] of Object.entries(rollers)) {
                             const displayId = rId.split('_')[0];
                             contentHtml += `<div class="roller-row">- <code>${escapeHtml(displayId)}</code> → <strong>${escapeHtml(String(size))}</strong></div>`;
@@ -1438,7 +1517,7 @@
                 a.remove();
                 window.URL.revokeObjectURL(url);
             } catch (error) {
-                alert('❌ ' + error.message);
+                alert(error.message);
             }
         });
     </script>
